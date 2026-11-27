@@ -1,6 +1,6 @@
 # Dataplane benchmark protocol
 
-The NLB HTTP check is separate from packet-path measurements. The NLB adds variables that make it unsuitable for measuring the packet hook itself.
+The NLB HTTP check is separate from packet-path measurements. The NLB adds variables that make it unsuitable for measuring the packet hook itself. [EKS validation notes](../../docs/engineering-guide.md#aws-eks-deployment-and-verified-results)
 
 ## Recorded worker-local run
 
@@ -26,4 +26,4 @@ For XDP and nftables DROP, count packets at the generator or on the victim ingre
 python3 scripts/benchmark/summarize.py measurements.csv
 ```
 
-The summarizer requires five rows for each configuration by default and fails on incomplete or malformed data. No benchmark results are checked in until the experiment has actually been run and its environment recorded.
+The summarizer requires five rows for each configuration by default and fails on incomplete or malformed data. The direct private-VPC experiment is still pending. The checked-in results cover the worker-local veth run above.
