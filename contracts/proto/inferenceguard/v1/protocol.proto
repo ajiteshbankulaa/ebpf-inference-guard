@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package inferenceguard.v1;
+
+option go_package = "github.com/ebpf-inference-guard/gateway-go/gen/inferenceguard/v1;inferenceguardv1";
+option java_multiple_files = true;
+option java_package = "com.inferenceguard.contracts.v1";
+
+enum Decision {
+  DECISION_UNSPECIFIED = 0;
+  DECISION_ALLOW = 1;
+  DECISION_REJECT = 2;
+}
+
+message JobRequest {
+  string job_id = 1;
+  string agent_id = 2;
+  string model = 3;
+  string prompt = 4;
+  int32 max_tokens = 5;
+  int64 timestamp_unix_ms = 6;
+  string nonce = 7;
+}
+
+message SignedReceipt {
+  string receipt_id = 1;
+  string job_id = 2;
+  string agent_id = 3;
+  Decision decision = 4;
+  int32 estimated_input_tokens = 5;
+  int32 requested_max_tokens = 6;
+  double cost_score = 7;
+  int64 issued_at_unix_ms = 8;
+  string gateway_signature = 9;
+}
+
+message SettlementEvent {
+  string event_id = 1;
+  string receipt_id = 2;
+  string job_id = 3;
+  string agent_id = 4;
+  string model = 5;
+  Decision decision = 6;
+  int32 estimated_input_tokens = 7;
+  int32 requested_max_tokens = 8;
+  double cost_score = 9;
+  string rate_limit_tier = 10;
+  int64 verified_at_unix_ms = 11;
+  string agent_signature = 12;
+}

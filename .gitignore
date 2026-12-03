@@ -17,7 +17,8 @@ tfplan
 *.tfstate.*
 *.log
 *.csv
-!scripts/benchmark/worker-veth-*.csv
+!dataplane/scripts/benchmark/worker-veth-*.csv
+*.sqlite3
 /data/
 .env*
 !.env.example
