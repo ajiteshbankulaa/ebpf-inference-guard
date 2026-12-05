@@ -1,5 +1,0 @@
-Django>=5.1,<6
-cryptography>=43
-redis>=5
-psycopg[binary]>=3.2
-gunicorn>=23
