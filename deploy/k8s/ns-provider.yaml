@@ -1,0 +1,62 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ns-provider
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: provider-agent
+  namespace: ns-provider
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: provider-agent
+  template:
+    metadata:
+      labels:
+        app: provider-agent
+    spec:
+      containers:
+        - name: provider
+          image: python:3.12-slim
+          command: ["python", "/app/mock_agent.py"]
+          env:
+            - name: ROLE
+              value: provider
+            - name: PORT
+              value: "8081"
+          ports:
+            - containerPort: 8081
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: provider-agent
+  namespace: ns-provider
+spec:
+  selector:
+    app: provider-agent
+  ports:
+    - port: 8081
+      targetPort: 8081
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-only-shield-system
+  namespace: ns-provider
+spec:
+  podSelector:
+    matchLabels:
+      app: provider-agent
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: shield-system
+      ports:
+        - protocol: TCP
+          port: 8081

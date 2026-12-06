@@ -1,0 +1,45 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ns-buyer
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: buyer-agent
+  namespace: ns-buyer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: buyer-agent
+  template:
+    metadata:
+      labels:
+        app: buyer-agent
+    spec:
+      containers:
+        - name: buyer
+          image: python:3.12-slim
+          command: ["python", "/app/mock_agent.py"]
+          env:
+            - name: ROLE
+              value: buyer
+            - name: PORT
+              value: "8082"
+            - name: ORCHESTRATOR_URL
+              value: http://orchestrator.shield-system.svc.cluster.local:8090
+          ports:
+            - containerPort: 8082
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: buyer-agent
+  namespace: ns-buyer
+spec:
+  selector:
+    app: buyer-agent
+  ports:
+    - port: 8082
+      targetPort: 8082

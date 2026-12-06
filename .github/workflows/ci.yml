@@ -39,7 +39,7 @@ jobs:
       - name: Install eBPF build dependencies
         run: sudo apt-get update && sudo apt-get install -y clang llvm gcc libbpf-dev libelf-dev linux-libc-dev pkg-config
       - run: cd dataplane && go generate ./cmd/shield && go test ./... && go vet ./... && go build -trimpath ./cmd/shield
-      - run: cd gateway-go && go test ./... && go vet ./... && go build -trimpath ./cmd/gateway ./cmd/api
+      - run: cd gateway-go && go test ./... && go vet ./... && go build -trimpath ./cmd/gateway && go build -trimpath ./cmd/orchestrator
       - name: Build and smoke test containers
         run: |
           docker build -t ebpf-shield:ci ./dataplane

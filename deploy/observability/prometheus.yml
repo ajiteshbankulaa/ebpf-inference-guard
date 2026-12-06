@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  - job_name: gateway-go
+    metrics_path: /shield/metrics
+    static_configs:
+      - targets: ["gateway-go:9101"]
+  - job_name: orchestrator
+    static_configs:
+      - targets: ["orchestrator:8090"]
+  - job_name: ledger-fastapi
+    static_configs:
+      - targets: ["ledger-fastapi:8000"]
+  - job_name: xdp-dataplane
+    metrics_path: /shield/metrics
+    static_configs:
+      - targets: ["host.docker.internal:9100"]

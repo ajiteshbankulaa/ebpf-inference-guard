@@ -1,0 +1,37 @@
+{
+  "title": "eBPF Inference Guard",
+  "schemaVersion": 39,
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "XDP Drop & Framing Drop Rates (/s)",
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 8 },
+      "targets": [
+        { "expr": "rate(shield_packets_dropped_total[1m])", "legendFormat": "xdp_ip_drop" },
+        { "expr": "rate(shield_framing_dropped_total[1m])", "legendFormat": "xdp_framing_drop" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Temporal Escrow Workflow Latency (p95 / p50)",
+      "gridPos": { "x": 8, "y": 0, "w": 8, "h": 8 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(escrow_workflow_duration_seconds_bucket[1m])) by (le))", "legendFormat": "p95" },
+        { "expr": "histogram_quantile(0.50, sum(rate(escrow_workflow_duration_seconds_bucket[1m])) by (le))", "legendFormat": "p50" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Kafka Consumer Lag & Outbox Pending",
+      "gridPos": { "x": 16, "y": 0, "w": 8, "h": 8 },
+      "targets": [
+        { "expr": "ledger_kafka_consumer_lag", "legendFormat": "kafka_lag" },
+        { "expr": "ledger_outbox_pending", "legendFormat": "outbox_pending" }
+      ]
+    }
+  ]
+}
