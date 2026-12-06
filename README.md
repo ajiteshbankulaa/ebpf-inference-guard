@@ -1,37 +1,48 @@
 # eBPF Inference Guard
 
-A Linux traffic guard for inference services. Inference requests can be expensive to serve, so the project explores how to drop traffic from blocked IPv4 sources before it reaches the application and sample allowed traffic for analysis.
+A packet-to-escrow guard for AI inference services. It filters bad traffic in the Linux kernel with XDP, checks per-agent Ed25519 signatures and token budgets in Go, and settles inference jobs through a FastAPI double-entry ledger orchestrated by Temporal.
 
-**Benchmark:** 1.16 million packet drops per second (median) with generic XDP on an isolated virtual Ethernet pair on an AWS EKS worker. [Run notes](scripts/benchmark/worker-veth-2026-10-14.md) · [Raw results](scripts/benchmark/worker-veth-2026-10-14.csv)
+**Kernel benchmark:** **1.16M packet drops/sec** (median) using generic XDP on an isolated veth pair on an AWS EKS worker ([run notes](dataplane/scripts/benchmark/worker-veth-2026-10-14.md), [raw CSV](dataplane/scripts/benchmark/worker-veth-2026-10-14.csv)).
 
-## How it works
+## How it fits together
 
-The XDP program checks the IPv4 blocklist and sends a sample of allowed packets to a BPF ring buffer. The Go controller groups those samples into one-second windows by source IP. It uses packet rate, TCP SYN ratio, mean packet size, and variation in packet arrival intervals for threshold-based or decision-tree detection.
+```text
+agent -> [XDP / C] -> [Go Gateway] -> Kafka (verified-jobs) -> [FastAPI Ledger + Postgres]
+            |              |                                         ^
+            |         Redis cache <------ write-through -------------+
+            v                                                        |
+      1/64 ringbuf -> ML/rule blocks        [Temporal Go Workflow] --+--> [Provider Agent]
+```
 
-The standalone **Go REST API** manages blocklist records, accepts telemetry batches, and queries stored traffic windows. PostgreSQL stores the data, and Redis caches active blocks. **Agent-to-API synchronization is pending.** A separate **L7 admission gateway** uses an estimated token budget to make admission decisions after TLS termination.
-
-## Technologies
-
-| Stack | Role |
-| --- | --- |
-| C, eBPF/XDP | Kernel packet filtering and ring-buffer telemetry |
-| Go, Python | Agent, REST API, and gateway in Go. Offline decision-tree training in Python. |
-| PostgreSQL, Redis, Docker Compose | Persistent records, active-block caching, and local development |
-| Terraform, Kubernetes, AWS EKS | Cloud infrastructure and agent deployment |
-| Prometheus | Agent and gateway metrics |
-
-## Verified results
-
-- **Cloud deployment.** Ran the agent in observation mode on EKS, verified sampled traffic from a test service behind a Network Load Balancer, and exercised the gateway through its Kubernetes Service. [EKS validation](docs/engineering-guide.md#aws-eks-deployment-and-verified-results)
-- **Local backend.** Verified block expiry, PostgreSQL fallback during a Redis outage, and telemetry deduplication with eight concurrent submissions of the same batch.
+- **`dataplane/`** — C eBPF/XDP program (`shield.bpf.c`) that drops blocked IPs and malformed 24-byte `IGRD` UDP headers at line rate, plus a Go controller that reads 1/64 ring-buffer samples and runs a Python-trained decision tree to auto-block floods.
+- **`gateway-go/`** — Go HTTP gateway (`POST /v1/jobs`, `/v1/admit`) that verifies Ed25519 signatures against Redis, prevents replay nonces, scores token cost, signs receipts, and emits events to Kafka. Also includes the Temporal escrow worker (`cmd/orchestrator`) that locks funds, calls providers, and slashes/refunds on failure.
+- **`ledger-fastapi/`** — FastAPI service handling Ed25519 agent onboarding/discovery (write-through to Redis), idempotent double-entry escrow (`hold`, `release`, `slash`) in Postgres, transactional outbox publishing to Kafka, and consumer lag metrics.
+- **`agents/` & `deploy/`** — Demo/mock agents, Kubernetes manifests (`shield-system`, `ns-buyer`, `ns-provider` with `NetworkPolicy`), AWS EKS Terraform, and Prometheus/Grafana dashboards.
 
 ## Quick start
 
-From the repository root, start PostgreSQL and Redis with Docker Compose, then run the API with Go 1.27.2 or later.
+Start Postgres, Redis, Redpanda (Kafka), Temporal, FastAPI, Go Gateway, Orchestrator, Prometheus, and Grafana:
 
 ```sh
-docker compose up -d
-go run ./cmd/api
+docker compose --profile obs up -d --build
 ```
 
-Check readiness at `http://127.0.0.1:8080/readyz`. See the [API reference](docs/engineering-guide.md#local-backend) for configuration and endpoints. See the [Linux agent build steps](docs/engineering-guide.md#build-and-check) to try XDP on a test interface, or open the [engineering guide](docs/engineering-guide.md) for training, deployment, and troubleshooting.
+Run the signed-job demo:
+
+```sh
+pip install -r agents/requirements.txt
+python agents/demo_agent.py
+```
+
+Useful local UIs once running:
+- Temporal UI: `http://127.0.0.1:8233`
+- Grafana: `http://127.0.0.1:3000`
+- Prometheus: `http://127.0.0.1:9090`
+
+## Tests
+
+```sh
+cd gateway-go && go test -v ./...
+pytest -v ledger-fastapi/test_app.py
+docker build -t ebpf-shield:local ./dataplane
+```
